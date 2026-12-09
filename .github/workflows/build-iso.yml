@@ -1,0 +1,52 @@
+name: Build MacSlim ISO
+
+on:
+  workflow_dispatch:        # botão "Run workflow" na aba Actions
+  push:
+    tags: ['v*']            # git tag v1.0 && git push --tags => cria também um Release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Preparar host
+        run: sudo ./01-prepare-host.sh
+
+      - name: Criar chroot Debian i386 (pacotes + temas + ajustes)
+        run: sudo ./02-bootstrap-chroot.sh
+
+      - name: Gerar ISO
+        run: sudo ./05-build-iso.sh
+
+      - name: Teste de boot rápido (QEMU, 512 MB, sem tela)
+        run: |
+          timeout 120 sudo qemu-system-i386 -m 512 -cdrom out/macslim-12-i386.iso \
+            -boot d -display none -serial stdio -no-reboot > boot.log 2>&1 || true
+          tail -n 20 boot.log || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macslim-iso
+          path: |
+            out/*.iso
+            out/*.sha256
+            boot.log
+
+      - name: Publicar Release (somente em tags)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/*.iso
+            out/*.sha256
