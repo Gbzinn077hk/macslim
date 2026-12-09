@@ -50,13 +50,33 @@ XKBOPTIONS=""
 EOF
 
 # --- Tema macOS: WhiteSur (GTK + xfwm4 com botões semáforo) e ícones
-cd /tmp
-git clone --depth 1 "$WHITESUR_GTK_URL" ws-gtk
-( cd ws-gtk && ./install.sh -d /usr/share/themes )
-git clone --depth 1 "$WHITESUR_ICON_URL" ws-icon
-( cd ws-icon && ./install.sh -d /usr/share/icons )
-rm -rf /tmp/ws-gtk /tmp/ws-icon
-gtk-update-icon-cache -f /usr/share/icons/WhiteSur-dark 2>/dev/null || true
+# Esta etapa é "best effort": se falhar, o build continua (com Adwaita/tema padrão) e o motivo
+# aparece no log com o prefixo ">>> AVISO". Assim um problema de tema não derruba a ISO inteira.
+export GIT_TERMINAL_PROMPT=0
+df -h / | tail -n 1
+
+install_theme() {   # $1=nome  $2=url  $3=destino
+  local name="$1" url="$2" dest="$3" dir="/tmp/$1" rc=0
+  rm -rf "$dir"
+  echo ">>> Clonando $name"
+  git clone --depth 1 "$url" "$dir" 2>&1 || { echo ">>> AVISO: git clone de $name falhou (codigo $?)"; return 0; }
+  echo ">>> Instalando $name em $dest"
+  ( cd "$dir" && bash ./install.sh -d "$dest" ) > "/tmp/$name.log" 2>&1 || rc=$?
+  tail -n 40 "/tmp/$name.log" || true
+  if [ "$rc" -ne 0 ]; then
+    echo ">>> AVISO: install.sh de $name terminou com codigo $rc (build segue sem esse tema)"
+  fi
+  rm -rf "$dir"
+  return 0
+}
+
+install_theme WhiteSur-gtk-theme  "$WHITESUR_GTK_URL"  /usr/share/themes
+install_theme WhiteSur-icon-theme "$WHITESUR_ICON_URL" /usr/share/icons
+ls /usr/share/themes | grep -i whitesur || echo ">>> AVISO: nenhum tema WhiteSur em /usr/share/themes"
+ls /usr/share/icons  | grep -i whitesur || echo ">>> AVISO: nenhum icone WhiteSur em /usr/share/icons"
+for d in /usr/share/icons/WhiteSur*; do
+  [ -d "$d" ] && gtk-update-icon-cache -f "$d" 2>/dev/null || true
+done
 
 # --- Wallpaper gerado (gradiente radial; sem arquivo pesado)
 mkdir -p /usr/share/backgrounds
