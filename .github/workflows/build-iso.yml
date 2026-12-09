@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Liberar espaço em disco
         run: |
@@ -21,13 +21,13 @@ jobs:
           df -h /
 
       - name: Preparar host
-        run: sudo ./01-prepare-host.sh
+        run: sudo bash ./01-prepare-host.sh
 
       - name: Criar chroot Debian i386 (pacotes + temas + ajustes)
-        run: sudo ./02-bootstrap-chroot.sh
+        run: sudo bash ./02-bootstrap-chroot.sh
 
       - name: Gerar ISO
-        run: sudo ./05-build-iso.sh
+        run: sudo bash ./05-build-iso.sh
 
       - name: Teste de boot rápido (QEMU, 512 MB, sem tela)
         run: |
