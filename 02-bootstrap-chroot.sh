@@ -4,6 +4,14 @@ set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/config.env"
 [ "$EUID" -eq 0 ] || { echo "Rode como root (sudo)."; exit 1; }
 
+# O overlay pode vir como pasta (git clone) ou como overlay.tar.gz (upload pelo navegador do GitHub,
+# que costuma perder pastas ocultas como .config). Se o tar existir, ele tem prioridade.
+if [ -f "$ROOT_DIR/overlay.tar.gz" ]; then
+  rm -rf "$ROOT_DIR/overlay"
+  tar xzf "$ROOT_DIR/overlay.tar.gz" -C "$ROOT_DIR"
+fi
+[ -d "$ROOT_DIR/overlay/etc" ] || { echo "ERRO: pasta overlay/ ausente. Envie overlay.tar.gz para a raiz do repositório."; exit 1; }
+
 mkdir -p "$WORKDIR"
 cleanup() {
   for m in dev/pts dev sys proc; do
