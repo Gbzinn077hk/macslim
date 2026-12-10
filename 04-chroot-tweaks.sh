@@ -25,5 +25,19 @@ find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'pt*' ! -name 'en*' \
      ! -name locale.alias -exec rm -rf {} + 2>/dev/null || true
 find /var/log -type f -exec truncate -s 0 {} +
 
+# --- Firmware fora do initramfs: com MODULES=most o initrd ficava enorme (centenas de MB
+# descompactados) e estourava a RAM de 512 MB no boot. O firmware continua no rootfs (/lib/firmware)
+# e é carregado depois pelo udev.
+cat > /etc/initramfs-tools/hooks/zz-macslim-nofirmware <<'HOOK'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0;; esac
+rm -rf "${DESTDIR}/usr/lib/firmware" "${DESTDIR}/lib/firmware" 2>/dev/null || true
+exit 0
+HOOK
+chmod +x /etc/initramfs-tools/hooks/zz-macslim-nofirmware
+
 # --- initramfs com live-boot (MODULES=most para rodar em hardware variado)
 update-initramfs -u -k all
+ls -lh /boot/initrd.img-* || true
