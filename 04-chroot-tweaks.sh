@@ -7,6 +7,17 @@ source /tmp/macslim/config.env
 cp -a /tmp/macslim/overlay/. /
 chmod +x /usr/local/bin/macslim-session /usr/local/sbin/macslim-install
 
+# --- Usuário do Live criado no build (login automático do LightDM usa "live"; senha "live").
+# O live-config sem o pacote user-setup não cria usuário, e por isso o login falhava.
+GROUPS_OK=""
+for g in sudo audio video plugdev netdev cdrom dialout; do
+  getent group "$g" >/dev/null && GROUPS_OK="${GROUPS_OK:+$GROUPS_OK,}$g"
+done
+id live >/dev/null 2>&1 || useradd -m -s /bin/bash -G "$GROUPS_OK" live
+echo "live:live" | chpasswd
+echo "live ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/live
+chmod 0440 /etc/sudoers.d/live
+
 # --- Serviços: habilita o necessário, desabilita/mascara o resto
 systemctl enable zramswap.service earlyoom.service NetworkManager.service lightdm.service
 systemctl set-default graphical.target
